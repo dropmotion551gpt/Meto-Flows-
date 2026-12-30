@@ -101,7 +101,7 @@ const L=localStorage,prev=L.metoUser;L.metoUser=me.email;
 if(prev&&prev!==me.email){L['meto:'+prev]=L.meto||'{}';L.meto=L['meto:'+me.email]||'{}';return location.reload()}
 document.querySelectorAll('nav button').forEach(b=>b.style.display=!me.owner&&['chat'].includes(b.dataset.t)?'none':'');draw()};
 let reqs=[];
-const PL=[['Free',0,100],['Starter',149,400],['Pro',299,1000],['Business',999,5000]];
+const PL=[['Free',0,100],['Starter',1,400],['Pro',5,1000],['Business',999,5000]];
 const account=()=>'<div class="card"><b>'+(me.owner?'Owner: unlimited credits':me.credits+' credits left')+'</b><p><small>'+esc(me.email)+' · 1 AI answer = 1 credit</small></p></div>'
 +(me.owner?'<h3>Payment requests</h3>':'<h3>Plans</h3><input id="pn" placeholder="Your name"><input value="'+esc(me.email)+'" readonly>'+PL.map(p=>`<div class="card"><b>${p[0]}: ₹${p[1]}</b><br><small>${p[2]} credits</small>${p[1]?`<div class="row">${[["PhonePe","phonepe://pay"],["GPay","tez://upi/pay"],["Paytm","paytmmp://pay"],["Other UPI","upi://pay"]].map(a=>`<button data-pay="${p[0]}" data-am="${p[1]}" data-app="${a[1]}">${a[0]}</button>`).join("")}</div><div class="row"><button data-paid="${p[0]}">Payment done</button></div>`:''}</div>`).join(''))
 +'<button id="reload">Refresh status</button>'+reqs.map(r=>`<div class="card"><b>${esc(r.status)}</b> · ${r.plan} ₹${r.amount}<br><small>${esc(r.name)} · ${esc(r.email)} · ${esc(r.time)}</small>${me.owner&&r.status==='Pending'?`<div class="row"><button class="go" data-ok="${esc(r.id)}">Approve</button><button data-no="${esc(r.id)}">Reject</button></div>`:''}</div>`).join('');
