@@ -93,7 +93,7 @@ if(p==='gemini'){if(!S.key)return credit(role+'\n\n'+msgs.map(m=>m.r+': '+m.t).j
 let me={owner:false,credits:0,upi:'',email:''};
 const credit=async text=>{const r=await server('/ai',{text});me.credits=r.credits;return r.text};
 window.onLogin=async()=>{try{me=await server('/me')}catch(x){return alert(x.message)}
-document.querySelectorAll('nav button').forEach(b=>b.style.display=!me.owner&&['chat','home','build','logs','agents'].includes(b.dataset.t)?'none':'');draw()};
+document.querySelectorAll('nav button').forEach(b=>b.style.display=!me.owner&&['chat'].includes(b.dataset.t)?'none':'');draw()};
 const account=()=>'<div class="card"><b>'+(me.owner?'Owner account':me.credits+' credits left')+'</b><p><small>'+esc(me.email)+'</small></p>'+(me.owner?'<input id="ge" type="email" placeholder="Customer email"><p><input id="gc" type="number" placeholder="Credits to add"></p><button class="go" id="grant">Add credits</button>':me.upi?[['Starter',199,200],['Pro',499,600]].map(p=>`<p><a href="upi://pay?${new URLSearchParams({pa:me.upi,am:p[1],cu:'INR',tn:'METO '+me.email})}"><button class="go">${p[0]}: ₹${p[1]} for ${p[2]} credits</button></a></p>`).join('')+'<small>Credits are added after we verify your payment.</small>':'<small>Plans are coming soon.</small>')+'</div>';
 const save=()=>{keep();try{localStorage.meto=JSON.stringify(S)}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -133,10 +133,11 @@ if(tab==='build'){h=field('name','Flow name')+`<select id="tpl"><option value=""
 +`<div class="row">${Object.keys(KINDS).map(k=>`<button data-add="${k}">+ ${KINDS[k][0].split(' ')[0]}</button>`).join('')}</div><p>Test input<textarea id="in"></textarea></p><button class="go" id="run">Run flow</button><div class="row"><button id="test">View scheduled flows</button></div>`;}
 if(tab==='logs')h=`<button id="pull">Fetch server runs</button>`+(S.logs.map(l=>`<pre>${esc(l)}</pre>`).join('')||'<p><small>No runs yet. Run a flow first.</small></p>');
 if(tab==='set')h=field('key','Gemini API key','password')+field('model','Gemini model')+field('bot','Telegram bot token','password')+'<div class="card"><b>Connect Telegram</b><p><small>Send /start to your bot, then press this button.</small></p><button class="go" id="link">Connect Telegram</button></div>'+field('chat','Telegram chat ID (fills automatically)')+field('url','Worker URL (24×7)')+'<div class="card"><b>Subscribers</b><p><small>Anyone who sends /start to your bot gets your broadcasts.</small></p><button class="go" id="subs">Turn on / count subscribers</button></div>'+'<button id="out">Logout</button>'+'<small>Keys are stored in this browser. Do not use a shared device.</small>';
-if(tab==='set')h=account()+(me.owner?h:'<button id="out">Logout</button>');
+if(tab==='set')h=account()+(me.owner?h:'<button class="go" id="tglink">Connect my Telegram</button><p><small>Press Start in Telegram. Scheduled flows run daily at your chosen time, up to 3 flows.</small></p><button id="out">Logout</button>');
 v.innerHTML=h;}
 async function step([type,text,role],input){
 const t=text.replaceAll('{{input}}',()=>input);
+if(!me.owner&&type!=='filter'){if(type==='ai')return credit((role?role+'\n\n':'')+t);if(type==='tg'){await server('/my/send',{text:t});return input}throw Error('This step is not available on your plan')}
 if(type==='all'){const r=await server('/broadcast',{text:t});if(r.text.startsWith('Error'))throw Error(r.text);return input}
 if(type==='filter')return input.toLowerCase().includes(t.toLowerCase())?input:null;
 if(type==='http'){const r=await fetch(t);if(!r.ok)throw Error('Web request '+r.status);return (await r.text()).slice(0,6000)}
@@ -176,6 +177,9 @@ else if(b.id==='askb'){const t=document.getElementById('am').value.trim();if(!t)
 else if(b.id==='subs'){alert((await server('/bot/setup',{})).text)}
 else if(b.id==='wsave'){const g=i=>document.getElementById(i).value.trim();let to=g('wn').replace(/\D/g,'');if(to.length===10)to='91'+to;if(to.length<11||!g('wm')||!g('wt'))return alert('Enter number, message and time');const r=await server('/act',{name:'add_daily_task',args:{channel:'walink',to,instruction:g('wm'),at:g('wt')}});alert(r.text)}
 else if(b.id==='shopsave'){if(!(S.shop||'').trim())return alert('Enter your business details');alert((await server('/shop',{text:S.shop})).text)}
+else if(b.id==='tglink'){location.href=(await server('/my/link',{})).url;return}
+else if(b.id==='sync'&&!me.owner){save();if(S.flows.some(f=>f.steps.length&&!f.at))alert('Flows without a time will not run automatically');await server('/my/flows',S.flows.filter(f=>f.steps.length));alert('Your flows are scheduled')}
+else if(b.id==='pull'&&!me.owner){S.logs=await server('/my/logs')}
 else if(b.id==='grant'){alert((await server('/grant',{email:document.getElementById('ge').value,credits:document.getElementById('gc').value})).text)}
 else if(b.id==='test')tab='home';else if(d.add)S.steps.push([d.add,'']);else if(d.del)S.steps.splice(+d.del,1);
 else if(b.id==='run'){b.textContent='Running…';return run(document.getElementById('in').value)}
@@ -184,7 +188,7 @@ else if(b.id==='pull'){S.logs=await server('/logs')}
 save();draw()}catch(x){alert(x.message)}};
 document.oninput=e=>{const d=e.target.dataset;if(d.k)S[d.k]=e.target.value;if(d.c)S.steps[d.c][4]=e.target.value;if(d.s)S.steps[d.s][1]=e.target.value;save()};
 document.onchange=e=>{if(e.target.id==='tpl'&&TPL[e.target.value]){S.steps=TPL[e.target.value].map(s=>[...s]);save();draw()}};
-setInterval(()=>{if(busy||S.synced)return;const n=new Date(),hm=n.toTimeString().slice(0,5);S.lasts=S.lasts||{};
+setInterval(()=>{if(busy||S.synced||!me.owner)return;const n=new Date(),hm=n.toTimeString().slice(0,5);S.lasts=S.lasts||{};
 for(const f of S.flows){const due=f.at?f.at===hm&&(!f.days||f.days.includes(String(n.getDay())))&&Date.now()-(S.lasts[f.id]||0)>90000:f.every>0&&Date.now()-(S.lasts[f.id]||0)>=f.every*60000;if(due){S.lasts[f.id]=Date.now();run('',f);break}}},15000);
 draw();
 const icon=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
